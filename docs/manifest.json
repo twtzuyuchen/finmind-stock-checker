@@ -22,5 +22,13 @@
     "ratio_pct": 173.98,
     "error": null,
     "updated_at": "2026-07-22T22:33:57.598051+08:00"
+  },
+  {
+    "stock_id": "6525",
+    "stock_name": "捷敏-KY",
+    "market": "twse",
+    "ratio_pct": 120.83,
+    "error": null,
+    "updated_at": "2026-07-30T10:59:50.765328+08:00"
   }
 ]
