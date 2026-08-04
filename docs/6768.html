@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6768 志強-KY 融資維持率估算明細</title>
+<style>
+  :root {
+    --bg: #0f1420; --panel:#161d2e; --border:#2a3450; --text:#e7ecf7; --muted:#93a0bd;
+    --accent:#4f8cff; --high:#ff5470; --mid:#ffb454; --good:#3ddc97;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin:0; font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", Segoe UI, sans-serif;
+    background: var(--bg); color: var(--text); padding: 24px 16px 60px;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin-bottom: 4px; }
+  h2 { font-size: 1.15rem; margin: 28px 0 10px; }
+  .meta { color: var(--muted); font-size: 0.9rem; margin-bottom: 18px; }
+  .disclaimer {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; font-size: 0.85rem; color: var(--muted); line-height:1.6; margin-bottom: 22px;
+  }
+  .disclaimer b { color: var(--mid); }
+  .stat-row { display:flex; gap:12px; margin-bottom: 18px; flex-wrap: wrap; }
+  .stat {
+    background: var(--panel); border:1px solid var(--border); border-radius: 10px;
+    padding: 12px 18px; min-width: 140px;
+  }
+  .stat .n { font-size: 1.6rem; font-weight: 700; }
+  .stat .l { font-size: 0.78rem; color: var(--muted); }
+  table { width:100%; border-collapse: collapse; background: var(--panel); border-radius: 10px; overflow:hidden; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); font-size: 0.86rem; text-align:left; }
+  th { background:#1c2540; color: var(--muted); font-weight:600; position: sticky; top:0; }
+  td.num { text-align:right; font-variant-numeric: tabular-nums; }
+  tr.seed-row td { opacity: 0.7; font-style: italic; }
+  tr:hover { background: rgba(79,140,255,0.08); }
+  .risk-high { color: var(--high); }
+  .risk-mid { color: var(--mid); }
+  .note { font-size: 0.78rem; color: var(--mid); }
+  .empty { padding: 40px; text-align:center; color: var(--muted); }
+  footer { margin-top: 24px; color: var(--muted); font-size: 0.78rem; }
+  a { color: var(--accent); }
+  .table-wrap { overflow-x:auto; }
+  .back-link { display:inline-block; margin-bottom: 14px; font-size: 0.85rem; }
+  .card-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--panel); border:1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; display:block; text-decoration:none; color: var(--text);
+  }
+  .card:hover { border-color: var(--accent); }
+  .card .sid { color: var(--muted); font-size: 0.78rem; }
+  .card .sname { font-size: 1rem; font-weight:600; margin: 2px 0 8px; }
+  .card .sratio { font-size: 1.3rem; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back-link" href="index.html">← 回查詢列表</a>
+  <h1>6768 志強-KY　融資維持率估算明細</h1>
+  <div class="meta">更新時間：2026-08-04 10:34 (台北時間)　｜　資料來源：
+    <a href="https://finmindtrade.com/" target="_blank" rel="noopener">FinMind API</a></div>
+  
+  <div class="disclaimer">
+    <b>請注意：</b>這是用<b>加權平均成本法</b>回推的估算值（現價 ÷ (估計融資成本 × 融資成數)），
+    不是券商實際計算的整戶維持率，僅供觀察參考，不構成投資建議。表格中「種子值」列代表
+    回推區間第一天，程式假設當天部位是用當天收盤價買進，越早的部位、種子值誤差可能越大。
+  </div>
+
+  <div class="stat-row">
+    <div class="stat"><div class="n">69.00</div><div class="l">目前股價</div></div>
+    <div class="stat"><div class="n">1,141</div><div class="l">融資餘額(張)</div></div>
+    <div class="stat"><div class="n">83.23</div><div class="l">估計融資成本</div></div>
+    <div class="stat"><div class="n">60%</div><div class="l">融資成數（程式預設（ETF 90% / 一般 60%））</div></div>
+    <div class="stat"><div class="n ">138.2%</div><div class="l">估算融資維持率</div></div>
+  </div>
+
+  <div class="disclaimer"><b>⚠️ 備註：</b>近期曾出現交易所標記「 」，實際融資成數可能與預設值不同，建議自行查證。</div>
+
+  <h2>逐日融資成本回推明細</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>日期</th><th>收盤價</th><th>融資買進</th><th>融資餘額</th><th>估計成本</th><th>備註</th>
+    </tr></thead>
+    <tbody>
+        <tr class=" seed-row">
+          <td>2026-04-20</td>
+          <td class="num">84.60</td>
+          <td class="num">19</td>
+          <td class="num">1,644</td>
+          <td class="num">84.60</td>
+          <td>  <span class="note">← 種子值</span></td>
+        </tr>
+        <tr class="">
+          <td>2026-04-21</td>
+          <td class="num">84.50</td>
+          <td class="num">39</td>
+          <td class="num">1,660</td>
+          <td class="num">84.60</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-04-22</td>
+          <td class="num">82.60</td>
+          <td class="num">46</td>
+          <td class="num">1,678</td>
+          <td class="num">84.54</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-04-23</td>
+          <td class="num">79.00</td>
+          <td class="num">61</td>
+          <td class="num">1,667</td>
+          <td class="num">84.34</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-04-24</td>
+          <td class="num">77.60</td>
+          <td class="num">121</td>
+          <td class="num">1,670</td>
+          <td class="num">83.85</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-04-27</td>
+          <td class="num">74.40</td>
+          <td class="num">45</td>
+          <td class="num">1,661</td>
+          <td class="num">83.60</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-04-28</td>
+          <td class="num">77.50</td>
+          <td class="num">25</td>
+          <td class="num">1,655</td>
+          <td class="num">83.50</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-04-29</td>
+          <td class="num">77.30</td>
+          <td class="num">14</td>
+          <td class="num">1,635</td>
+          <td class="num">83.45</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-04-30</td>
+          <td class="num">78.10</td>
+          <td class="num">16</td>
+          <td class="num">1,633</td>
+          <td class="num">83.40</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-04</td>
+          <td class="num">79.80</td>
+          <td class="num">16</td>
+          <td class="num">1,632</td>
+          <td class="num">83.36</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-05</td>
+          <td class="num">79.70</td>
+          <td class="num">7</td>
+          <td class="num">1,631</td>
+          <td class="num">83.35</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-06</td>
+          <td class="num">79.70</td>
+          <td class="num">12</td>
+          <td class="num">1,639</td>
+          <td class="num">83.32</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-07</td>
+          <td class="num">84.40</td>
+          <td class="num">51</td>
+          <td class="num">1,632</td>
+          <td class="num">83.35</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-08</td>
+          <td class="num">87.50</td>
+          <td class="num">44</td>
+          <td class="num">1,605</td>
+          <td class="num">83.47</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-11</td>
+          <td class="num">92.00</td>
+          <td class="num">63</td>
+          <td class="num">1,616</td>
+          <td class="num">83.80</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-12</td>
+          <td class="num">90.40</td>
+          <td class="num">113</td>
+          <td class="num">1,708</td>
+          <td class="num">84.24</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-13</td>
+          <td class="num">87.70</td>
+          <td class="num">27</td>
+          <td class="num">1,677</td>
+          <td class="num">84.29</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-14</td>
+          <td class="num">84.20</td>
+          <td class="num">46</td>
+          <td class="num">1,616</td>
+          <td class="num">84.29</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-15</td>
+          <td class="num">84.00</td>
+          <td class="num">16</td>
+          <td class="num">1,605</td>
+          <td class="num">84.29</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-18</td>
+          <td class="num">84.40</td>
+          <td class="num">13</td>
+          <td class="num">1,601</td>
+          <td class="num">84.29</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-19</td>
+          <td class="num">85.40</td>
+          <td class="num">106</td>
+          <td class="num">1,688</td>
+          <td class="num">84.36</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-20</td>
+          <td class="num">84.30</td>
+          <td class="num">23</td>
+          <td class="num">1,678</td>
+          <td class="num">84.36</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-21</td>
+          <td class="num">85.20</td>
+          <td class="num">8</td>
+          <td class="num">1,668</td>
+          <td class="num">84.36</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-22</td>
+          <td class="num">84.20</td>
+          <td class="num">24</td>
+          <td class="num">1,681</td>
+          <td class="num">84.36</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-25</td>
+          <td class="num">84.00</td>
+          <td class="num">12</td>
+          <td class="num">1,685</td>
+          <td class="num">84.36</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-26</td>
+          <td class="num">84.20</td>
+          <td class="num">18</td>
+          <td class="num">1,642</td>
+          <td class="num">84.35</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-27</td>
+          <td class="num">83.00</td>
+          <td class="num">43</td>
+          <td class="num">1,671</td>
+          <td class="num">84.32</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-28</td>
+          <td class="num">82.30</td>
+          <td class="num">50</td>
+          <td class="num">1,665</td>
+          <td class="num">84.26</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-05-29</td>
+          <td class="num">84.10</td>
+          <td class="num">39</td>
+          <td class="num">1,684</td>
+          <td class="num">84.26</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-01</td>
+          <td class="num">87.00</td>
+          <td class="num">44</td>
+          <td class="num">1,703</td>
+          <td class="num">84.33</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-02</td>
+          <td class="num">94.00</td>
+          <td class="num">123</td>
+          <td class="num">1,635</td>
+          <td class="num">85.05</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-03</td>
+          <td class="num">96.90</td>
+          <td class="num">64</td>
+          <td class="num">1,566</td>
+          <td class="num">85.54</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-04</td>
+          <td class="num">95.70</td>
+          <td class="num">97</td>
+          <td class="num">1,573</td>
+          <td class="num">86.16</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-05</td>
+          <td class="num">95.50</td>
+          <td class="num">32</td>
+          <td class="num">1,544</td>
+          <td class="num">86.36</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-08</td>
+          <td class="num">95.00</td>
+          <td class="num">33</td>
+          <td class="num">1,526</td>
+          <td class="num">86.55</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-09</td>
+          <td class="num">95.80</td>
+          <td class="num">52</td>
+          <td class="num">1,548</td>
+          <td class="num">86.86</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-10</td>
+          <td class="num">94.70</td>
+          <td class="num">41</td>
+          <td class="num">1,458</td>
+          <td class="num">87.08</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-11</td>
+          <td class="num">95.30</td>
+          <td class="num">26</td>
+          <td class="num">1,367</td>
+          <td class="num">87.23</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-12</td>
+          <td class="num">91.60</td>
+          <td class="num">66</td>
+          <td class="num">1,382</td>
+          <td class="num">87.44</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-15</td>
+          <td class="num">88.00</td>
+          <td class="num">59</td>
+          <td class="num">1,386</td>
+          <td class="num">87.47</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-16</td>
+          <td class="num">87.10</td>
+          <td class="num">12</td>
+          <td class="num">1,371</td>
+          <td class="num">87.46</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-17</td>
+          <td class="num">86.10</td>
+          <td class="num">4</td>
+          <td class="num">1,366</td>
+          <td class="num">87.46</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-18</td>
+          <td class="num">85.70</td>
+          <td class="num">40</td>
+          <td class="num">1,386</td>
+          <td class="num">87.41</td>
+          <td>X </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-22</td>
+          <td class="num">88.50</td>
+          <td class="num">12</td>
+          <td class="num">1,338</td>
+          <td class="num">87.42</td>
+          <td>X </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-23</td>
+          <td class="num">87.20</td>
+          <td class="num">10</td>
+          <td class="num">1,328</td>
+          <td class="num">87.42</td>
+          <td>X </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-24</td>
+          <td class="num">85.80</td>
+          <td class="num">11</td>
+          <td class="num">1,336</td>
+          <td class="num">87.40</td>
+          <td>X </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-25</td>
+          <td class="num">86.00</td>
+          <td class="num">43</td>
+          <td class="num">1,354</td>
+          <td class="num">87.36</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-26</td>
+          <td class="num">77.30</td>
+          <td class="num">37</td>
+          <td class="num">1,372</td>
+          <td class="num">87.09</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-29</td>
+          <td class="num">76.00</td>
+          <td class="num">11</td>
+          <td class="num">1,368</td>
+          <td class="num">87.00</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-06-30</td>
+          <td class="num">74.70</td>
+          <td class="num">9</td>
+          <td class="num">1,306</td>
+          <td class="num">86.91</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-01</td>
+          <td class="num">73.50</td>
+          <td class="num">41</td>
+          <td class="num">1,317</td>
+          <td class="num">86.50</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-02</td>
+          <td class="num">72.50</td>
+          <td class="num">33</td>
+          <td class="num">1,339</td>
+          <td class="num">86.15</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-03</td>
+          <td class="num">73.50</td>
+          <td class="num">7</td>
+          <td class="num">1,333</td>
+          <td class="num">86.08</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-06</td>
+          <td class="num">73.50</td>
+          <td class="num">4</td>
+          <td class="num">1,325</td>
+          <td class="num">86.05</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-07</td>
+          <td class="num">71.80</td>
+          <td class="num">34</td>
+          <td class="num">1,344</td>
+          <td class="num">85.69</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-08</td>
+          <td class="num">71.00</td>
+          <td class="num">12</td>
+          <td class="num">1,333</td>
+          <td class="num">85.55</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-09</td>
+          <td class="num">71.20</td>
+          <td class="num">9</td>
+          <td class="num">1,306</td>
+          <td class="num">85.45</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-13</td>
+          <td class="num">71.00</td>
+          <td class="num">16</td>
+          <td class="num">1,305</td>
+          <td class="num">85.28</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-14</td>
+          <td class="num">70.20</td>
+          <td class="num">17</td>
+          <td class="num">1,280</td>
+          <td class="num">85.08</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-15</td>
+          <td class="num">71.00</td>
+          <td class="num">1</td>
+          <td class="num">1,251</td>
+          <td class="num">85.07</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-16</td>
+          <td class="num">71.00</td>
+          <td class="num">9</td>
+          <td class="num">1,251</td>
+          <td class="num">84.96</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-17</td>
+          <td class="num">70.00</td>
+          <td class="num">17</td>
+          <td class="num">1,244</td>
+          <td class="num">84.76</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-20</td>
+          <td class="num">70.10</td>
+          <td class="num">45</td>
+          <td class="num">1,279</td>
+          <td class="num">84.24</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-21</td>
+          <td class="num">69.50</td>
+          <td class="num">16</td>
+          <td class="num">1,272</td>
+          <td class="num">84.06</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-22</td>
+          <td class="num">69.80</td>
+          <td class="num">2</td>
+          <td class="num">1,265</td>
+          <td class="num">84.04</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-23</td>
+          <td class="num">70.60</td>
+          <td class="num">1</td>
+          <td class="num">1,257</td>
+          <td class="num">84.03</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-24</td>
+          <td class="num">69.00</td>
+          <td class="num">29</td>
+          <td class="num">1,280</td>
+          <td class="num">83.68</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-27</td>
+          <td class="num">72.00</td>
+          <td class="num">15</td>
+          <td class="num">1,272</td>
+          <td class="num">83.55</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-28</td>
+          <td class="num">70.40</td>
+          <td class="num">5</td>
+          <td class="num">1,230</td>
+          <td class="num">83.49</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-29</td>
+          <td class="num">69.50</td>
+          <td class="num">9</td>
+          <td class="num">1,196</td>
+          <td class="num">83.39</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-30</td>
+          <td class="num">69.00</td>
+          <td class="num">3</td>
+          <td class="num">1,156</td>
+          <td class="num">83.35</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-07-31</td>
+          <td class="num">69.00</td>
+          <td class="num">9</td>
+          <td class="num">1,153</td>
+          <td class="num">83.24</td>
+          <td> </td>
+        </tr>
+        <tr class="">
+          <td>2026-08-03</td>
+          <td class="num">69.00</td>
+          <td class="num">1</td>
+          <td class="num">1,141</td>
+          <td class="num">83.23</td>
+          <td> </td>
+        </tr></tbody>
+  </table>
+  </div>
+  <footer>本頁由 scripts/check_stock.py 產生，計算方法與限制請見 repo README。</footer>
+</div>
+</body>
+</html>
