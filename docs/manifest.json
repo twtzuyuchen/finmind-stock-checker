@@ -1,21 +1,5 @@
 [
   {
-    "stock_id": "3374",
-    "stock_name": "精材",
-    "market": "tpex",
-    "ratio_pct": 169.33,
-    "error": null,
-    "updated_at": "2026-07-20T21:43:49.127969+08:00"
-  },
-  {
-    "stock_id": "6533",
-    "stock_name": "晶心科",
-    "market": "twse",
-    "ratio_pct": 173.98,
-    "error": null,
-    "updated_at": "2026-07-22T22:33:57.598051+08:00"
-  },
-  {
     "stock_id": "6525",
     "stock_name": "捷敏-KY",
     "market": "twse",
@@ -27,16 +11,40 @@
     "stock_id": "2327",
     "stock_name": "國巨*",
     "market": "twse",
-    "ratio_pct": 114.62,
+    "ratio_pct": 139.89,
     "error": null,
-    "updated_at": "2026-08-02T23:10:18.092826+08:00"
+    "updated_at": "2026-08-06T19:50:13.458751+08:00"
   },
   {
     "stock_id": "6768",
     "stock_name": "志強-KY",
     "market": "twse",
-    "ratio_pct": 138.18,
+    "ratio_pct": 130.76,
     "error": null,
-    "updated_at": "2026-08-04T10:34:59.801374+08:00"
+    "updated_at": "2026-08-06T19:50:13.458751+08:00"
+  },
+  {
+    "stock_id": "3374",
+    "stock_name": "精材",
+    "market": "tpex",
+    "ratio_pct": 153.32,
+    "error": null,
+    "updated_at": "2026-08-06T19:50:13.458751+08:00"
+  },
+  {
+    "stock_id": "6533",
+    "stock_name": "晶心科",
+    "market": "twse",
+    "ratio_pct": 170.17,
+    "error": null,
+    "updated_at": "2026-08-06T19:50:13.458751+08:00"
+  },
+  {
+    "stock_id": "3376",
+    "stock_name": "新日興",
+    "market": "twse",
+    "ratio_pct": 151.75,
+    "error": null,
+    "updated_at": "2026-08-06T19:50:13.458751+08:00"
   }
 ]
