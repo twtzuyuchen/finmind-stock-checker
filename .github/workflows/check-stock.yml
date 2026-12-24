@@ -38,20 +38,25 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: 離線單元測試
+        run: python -m unittest discover -s tests -v
+
       - name: 查詢個股融資維持率
         env:
           PYTHONUNBUFFERED: "1"
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+          STOCK_IDS: ${{ github.event.inputs.stock_ids }}
+          LOOKBACK_DAYS: ${{ github.event.inputs.lookback_days }}
+          FINANCING_RATIO: ${{ github.event.inputs.financing_ratio }}
         run: |
-          IDS=$(echo "${{ github.event.inputs.stock_ids }}" | tr ',' ' ')
-          EXTRA_ARGS=""
-          if [ -n "${{ github.event.inputs.financing_ratio }}" ]; then
-            EXTRA_ARGS="--financing-ratio ${{ github.event.inputs.financing_ratio }}"
+          EXTRA_ARGS=()
+          if [ -n "$FINANCING_RATIO" ]; then
+            EXTRA_ARGS+=(--financing-ratio "$FINANCING_RATIO")
           fi
-          python scripts/check_stock.py $IDS \
-            --lookback-days "${{ github.event.inputs.lookback_days }}" \
+          python scripts/check_stock.py "$STOCK_IDS" \
+            --lookback-days "$LOOKBACK_DAYS" \
             --html-dir docs \
-            $EXTRA_ARGS
+            "${EXTRA_ARGS[@]}"
 
       - name: Commit 並推送更新後的網頁
         run: |
