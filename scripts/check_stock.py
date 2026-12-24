@@ -69,6 +69,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import sys
 import time
 from dataclasses import dataclass
@@ -118,15 +119,82 @@ _limiter = RateLimiter(MIN_SLEEP_SEC)
 _session = requests.Session()
 
 
-def _seconds_to_next_hour() -> float:
-    now = datetime.now(timezone.utc)
-    nxt = (now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1))
-    return max((nxt - now).total_seconds(), 60.0)
+class FinMindError(Exception):
+    """FinMind API 呼叫失敗（非額度問題）。"""
+
+
+class FinMindQuotaError(FinMindError):
+    """FinMind 額度用完（402/429）：快速失敗，不等下一個整點。"""
+
+
+# 台股代號：4-6 位數字，可帶一個英文字母尾碼（例如特別股）。同時保證可安全用作檔名。
+_STOCK_ID_RE = re.compile(r"^[0-9]{4,6}[A-Za-z]?$")
+
+
+def validate_stock_id(stock_id: str) -> str:
+    sid = str(stock_id).strip().upper()
+    if not _STOCK_ID_RE.match(sid):
+        raise ValueError(f"股票代號格式不正確：{stock_id!r}（應為 4-6 位數字，可帶一個英文字母尾碼）")
+    return sid
+
+
+def parse_stock_ids(raw_ids) -> list:
+    """把 CLI 傳入的代號（可含逗號/空白分隔）解析、驗證、去重。"""
+    ids = []
+    for raw in raw_ids:
+        for part in re.split(r"[,\s]+", str(raw)):
+            if not part:
+                continue
+            sid = validate_stock_id(part)
+            if sid not in ids:
+                ids.append(sid)
+    if not ids:
+        raise ValueError("至少要輸入一個股票代號")
+    return ids
+
+
+def validate_lookback_days(value) -> int:
+    try:
+        days = int(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"回推天數必須是整數：{value!r}")
+    if not 5 <= days <= 250:
+        raise ValueError(f"回推天數必須在 5-250 之間：{days}")
+    return days
+
+
+def validate_financing_ratio(value) -> float:
+    try:
+        ratio = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"融資成數必須是數字：{value!r}")
+    if not 0 < ratio <= 1:
+        raise ValueError(f"融資成數必須在 0-1 之間（例如 0.4）：{ratio}")
+    return ratio
+
+
+def parse_finmind_payload(payload, dataset: str = "", data_id: str = "") -> list:
+    """解析 FinMind 回應：額度錯誤與其他 API 錯誤拋例外，空資料回傳 []（查無資料）。"""
+    if not isinstance(payload, dict):
+        raise FinMindError(f"FinMind 回應格式異常（{dataset} {data_id}）")
+    msg = str(payload.get("msg", ""))
+    status = payload.get("status")
+    if status == 402 or "reach api request limit" in msg.lower() or "upper limit" in msg.lower():
+        raise FinMindQuotaError(f"FinMind 額度已用完（{dataset} {data_id}）：{msg or status}")
+    if status not in (200, None):
+        raise FinMindError(f"FinMind API 錯誤 status={status}（{dataset} {data_id}）：{msg}")
+    data = payload.get("data", [])
+    if data is None:
+        return []
+    if not isinstance(data, list):
+        raise FinMindError(f"FinMind data 欄位格式異常（{dataset} {data_id}）")
+    return data
 
 
 def finmind_get(dataset: str, data_id: str = "", start_date: str = "",
-                 end_date: str = "", max_retries: int = 5) -> list:
-    """呼叫 FinMind API，內建節流與速率限制的重試/等待機制。"""
+                 end_date: str = "", max_retries: int = 3) -> list:
+    """呼叫 FinMind API。查無資料回傳 []；額度用完拋 FinMindQuotaError 立即中止；
+    其他錯誤重試後拋 FinMindError。不再等下一個整點，避免超過 workflow timeout。"""
     params = {"dataset": dataset}
     if data_id:
         params["data_id"] = data_id
@@ -137,41 +205,38 @@ def finmind_get(dataset: str, data_id: str = "", start_date: str = "",
     if FINMIND_TOKEN:
         params["token"] = FINMIND_TOKEN
 
+    last_exc = None
     for attempt in range(1, max_retries + 1):
         _limiter.wait()
         try:
             resp = _session.get(FINMIND_BASE_URL, params=params, timeout=30)
         except requests.RequestException as exc:
+            last_exc = exc
             print(f"  [warn] request error ({dataset} {data_id}): {exc}, retry {attempt}/{max_retries}")
-            time.sleep(min(15 * attempt, 90))
+            if attempt < max_retries:
+                time.sleep(min(5 * attempt, 15))
             continue
 
+        if resp.status_code in (402, 429):
+            raise FinMindQuotaError(
+                f"FinMind 額度已用完（HTTP {resp.status_code}，{dataset} {data_id}），"
+                "請等額度重置後再查")
         if resp.status_code == 200:
             try:
                 payload = resp.json()
-            except ValueError:
-                print(f"  [warn] non-JSON response for {dataset} {data_id}, retry")
-                time.sleep(10)
+            except ValueError as exc:
+                last_exc = exc
+                print(f"  [warn] non-JSON response for {dataset} {data_id}, retry {attempt}/{max_retries}")
+                if attempt < max_retries:
+                    time.sleep(5)
                 continue
-            msg = str(payload.get("msg", ""))
-            if "reach api request limit" in msg.lower() or payload.get("status") == 402:
-                wait_s = _seconds_to_next_hour() + 30
-                print(f"  [rate-limit] hit FinMind hourly limit, sleeping {wait_s:.0f}s until next window...")
-                time.sleep(wait_s)
-                continue
-            return payload.get("data", [])
-        elif resp.status_code in (429, 402):
-            wait_s = _seconds_to_next_hour() + 30
-            print(f"  [rate-limit] HTTP {resp.status_code}, sleeping {wait_s:.0f}s...")
-            time.sleep(wait_s)
-            continue
-        else:
-            print(f"  [warn] HTTP {resp.status_code} for {dataset} {data_id}, retry {attempt}/{max_retries}")
-            time.sleep(min(10 * attempt, 60))
-            continue
+            return parse_finmind_payload(payload, dataset, data_id)
+        last_exc = FinMindError(f"HTTP {resp.status_code} for {dataset} {data_id}")
+        print(f"  [warn] HTTP {resp.status_code} for {dataset} {data_id}, retry {attempt}/{max_retries}")
+        if attempt < max_retries:
+            time.sleep(min(5 * attempt, 15))
 
-    print(f"  [error] giving up on {dataset} {data_id} after {max_retries} retries")
-    return []
+    raise FinMindError(f"FinMind 呼叫失敗（{dataset} {data_id}，重試 {max_retries} 次）：{last_exc}")
 
 
 def escape(s) -> str:
@@ -243,6 +308,11 @@ def compute_est_cost(margin_rows: list, price_by_date: dict, trace: Optional[lis
     return last_balance, cost_prev, last_close, note
 
 
+def maintenance_ratio_pct(close: float, est_cost: float, financing_ratio: float) -> float:
+    """估算融資維持率(%) = 現價 / (估計融資成本 × 融資成數) × 100。"""
+    return close / (est_cost * financing_ratio) * 100.0
+
+
 def fetch_stock_meta(stock_id: str) -> dict:
     rows = finmind_get("TaiwanStockInfo", data_id=stock_id)
     if not rows:
@@ -259,25 +329,47 @@ def check_one(stock_id: str, lookback_days: int, financing_ratio_override: Optio
     print(f"股票代號: {stock_id}　查詢區間: {start_date} ~ {end_date}")
     print(f"{'=' * 70}")
 
-    meta = fetch_stock_meta(stock_id)
+    try:
+        meta = fetch_stock_meta(stock_id)
+    except FinMindQuotaError:
+        raise
+    except FinMindError as exc:
+        print(f"[錯誤] 查詢 {stock_id} 基本資料失敗：{exc}")
+        return {"stock_id": stock_id, "error": str(exc), "error_type": "api_error"}
     stock_name = meta.get("stock_name", "(查無名稱，代號可能有誤)")
     industry = meta.get("industry_category", "")
     market = meta.get("type", "")
     print(f"名稱: {stock_name}　產業別: {industry}")
 
-    margin_rows = finmind_get("TaiwanStockMarginPurchaseShortSale", data_id=stock_id,
-                               start_date=start_date, end_date=end_date)
+    try:
+        margin_rows = finmind_get("TaiwanStockMarginPurchaseShortSale", data_id=stock_id,
+                                   start_date=start_date, end_date=end_date)
+    except FinMindQuotaError:
+        raise
+    except FinMindError as exc:
+        print(f"[錯誤] 查詢 {stock_id} 融資資料失敗：{exc}")
+        return {"stock_id": stock_id, "stock_name": stock_name, "market": market,
+                "error": str(exc), "error_type": "api_error"}
     if not margin_rows:
         print(f"[錯誤] 查不到 {stock_id} 的融資資料（FinMind 回傳空值）。"
               f"請確認代號是否正確、或該股票是否本來就沒有融資交易資格。")
-        return {"stock_id": stock_id, "stock_name": stock_name, "market": market, "error": "no_margin_data"}
+        return {"stock_id": stock_id, "stock_name": stock_name, "market": market,
+                "error": "no_margin_data", "error_type": "no_data"}
 
-    price_rows = finmind_get("TaiwanStockPrice", data_id=stock_id,
-                              start_date=start_date, end_date=end_date)
+    try:
+        price_rows = finmind_get("TaiwanStockPrice", data_id=stock_id,
+                                  start_date=start_date, end_date=end_date)
+    except FinMindQuotaError:
+        raise
+    except FinMindError as exc:
+        print(f"[錯誤] 查詢 {stock_id} 股價資料失敗：{exc}")
+        return {"stock_id": stock_id, "stock_name": stock_name, "market": market,
+                "error": str(exc), "error_type": "api_error"}
     price_by_date = {r.get("date"): r.get("close") for r in price_rows if r.get("close") is not None}
     if not price_by_date:
         print(f"[錯誤] 查不到 {stock_id} 的股價資料。")
-        return {"stock_id": stock_id, "stock_name": stock_name, "market": market, "error": "no_price_data"}
+        return {"stock_id": stock_id, "stock_name": stock_name, "market": market,
+                "error": "no_price_data", "error_type": "no_data"}
 
     trace: list = []
     balance, cost, close, note = compute_est_cost(margin_rows, price_by_date, trace=trace)
@@ -290,10 +382,14 @@ def check_one(stock_id: str, lookback_days: int, financing_ratio_override: Optio
         print(f"{row['date']:<12}{row['close']:>10.2f}{row['buy']:>10.0f}"
               f"{row['balance']:>10.0f}{cost_str:>10}  {row['note']}{seed_mark}")
 
+    latest_data_date = trace[-1]["date"] if trace else max(price_by_date)
+
     if not balance or balance <= 0 or not cost or not close:
         print(f"\n[結果] {stock_id} {stock_name} 目前融資餘額為 0（或資料不足），"
               f"沒有維持率可以估算。")
-        return {"stock_id": stock_id, "stock_name": stock_name, "market": market, "error": "no_balance"}
+        return {"stock_id": stock_id, "stock_name": stock_name, "market": market,
+                "error": "no_balance", "error_type": "no_balance",
+                "latest_data_date": latest_data_date}
 
     if financing_ratio_override is not None:
         financing_ratio = financing_ratio_override
@@ -302,7 +398,7 @@ def check_one(stock_id: str, lookback_days: int, financing_ratio_override: Optio
         financing_ratio = ETF_FINANCING_RATIO if industry == "ETF" else DEFAULT_FINANCING_RATIO
         ratio_source = "程式預設（ETF 90% / 一般 60%）"
 
-    ratio_pct = close / (cost * financing_ratio) * 100.0
+    ratio_pct = maintenance_ratio_pct(close, cost, financing_ratio)
 
     print(f"\n[結果]")
     print(f"  現在股價　　　: {close:,.2f}")
@@ -327,6 +423,7 @@ def check_one(stock_id: str, lookback_days: int, financing_ratio_override: Optio
         "ratio_source": ratio_source,
         "ratio_pct": round(ratio_pct, 2),
         "note": note,
+        "latest_data_date": latest_data_date,
         "daily_trace": trace,
     }
 
@@ -458,7 +555,7 @@ def render_stock_page(result: dict, generated_at: datetime) -> str:
 <div class="wrap">
   <a class="back-link" href="index.html">← 回查詢列表</a>
   <h1>{escape(sid)} {escape(name)}　融資維持率估算明細</h1>
-  <div class="meta">更新時間：{updated_str}　｜　資料來源：
+  <div class="meta">更新時間：{updated_str}　｜　最新資料日期：{escape(result.get('latest_data_date') or '—')}　｜　資料來源：
     <a href="https://finmindtrade.com/" target="_blank" rel="noopener">FinMind API</a></div>
   {body}
   <footer>本頁由 scripts/check_stock.py 產生，計算方法與限制請見 repo README。</footer>
@@ -511,6 +608,7 @@ def render_index_page(manifest: list) -> str:
           <div class="sid">{escape(m['stock_id'])}　{escape(m.get('market','').upper())}</div>
           <div class="sname">{escape(m.get('stock_name') or '')}</div>
           <div class="sratio {risk_class}">{ratio_pct:.1f}%</div>
+          <div class="sid">資料日期：{escape(m.get('latest_data_date') or (m.get('updated_at') or '')[:10] or '—')}</div>
         </a>""")
 
     empty_html = '<div class="empty">目前還沒有查過任何個股，執行 check_stock.py 後這裡會列出來。</div>'
@@ -545,14 +643,19 @@ def render_index_page(manifest: list) -> str:
 """
 
 
-def write_html_outputs(results: list, html_dir: str, generated_at: datetime):
+def write_html_outputs(results: list, html_dir: str, generated_at: datetime) -> int:
+    """只寫入查詢成功的個股頁並更新 manifest；失敗的股票保留既有頁面與紀錄，不覆寫。
+    回傳成功寫入的檔數；全部失敗時不動任何既有檔案。"""
+    successes = [r for r in results if r.get("stock_id") and not r.get("error")]
+    if not successes:
+        print("\n沒有查詢成功的股票，保留既有網頁與 manifest 不變。")
+        return 0
+
     os.makedirs(html_dir, exist_ok=True)
     manifest = load_manifest(html_dir)
 
-    for r in results:
-        sid = r.get("stock_id")
-        if not sid:
-            continue
+    for r in successes:
+        sid = validate_stock_id(r["stock_id"])  # 檔名安全：只允許驗證過的代號
         page = render_stock_page(r, generated_at)
         with open(os.path.join(html_dir, f"{sid}.html"), "w", encoding="utf-8") as f:
             f.write(page)
@@ -562,7 +665,8 @@ def write_html_outputs(results: list, html_dir: str, generated_at: datetime):
             "stock_name": r.get("stock_name", ""),
             "market": r.get("market", ""),
             "ratio_pct": r.get("ratio_pct"),
-            "error": r.get("error"),
+            "error": None,
+            "latest_data_date": r.get("latest_data_date"),
             "updated_at": generated_at.isoformat(),
         }
         manifest = upsert_manifest(manifest, entry)
@@ -572,37 +676,60 @@ def write_html_outputs(results: list, html_dir: str, generated_at: datetime):
         f.write(render_index_page(manifest))
 
     print(f"\n已產生網頁：{html_dir}/index.html（查詢列表）"
-          + "".join(f"、{html_dir}/{r.get('stock_id')}.html" for r in results if r.get("stock_id")))
+          + "".join(f"、{html_dir}/{r.get('stock_id')}.html" for r in successes))
+    return len(successes)
 
 
 # --------------------------------------------------------------------------
 # CLI
 # --------------------------------------------------------------------------
 
-def main():
+def _arg_lookback(value: str) -> int:
+    try:
+        return validate_lookback_days(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc))
+
+
+def _arg_financing_ratio(value: str) -> float:
+    try:
+        return validate_financing_ratio(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc))
+
+
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="台股個股融資維持率估算（獨立版，逐日回推 + 產生網頁）")
-    parser.add_argument("stock_ids", nargs="+", help="股票代號，可一次輸入多個，用空白分隔")
-    parser.add_argument("--lookback-days", type=int, default=60, help="回推估算用的交易日數（預設 60）")
-    parser.add_argument("--financing-ratio", type=float, default=None,
-                         help="手動指定融資成數（例如 0.4），不指定則用程式預設值")
+    parser.add_argument("stock_ids", nargs="+", help="股票代號，可一次輸入多個，用空白或逗號分隔")
+    parser.add_argument("--lookback-days", type=_arg_lookback, default=60, help="回推估算用的交易日數（預設 60，範圍 5-250）")
+    parser.add_argument("--financing-ratio", type=_arg_financing_ratio, default=None,
+                         help="手動指定融資成數（例如 0.4，範圍 0-1），不指定則用程式預設值")
     parser.add_argument("--output-dir", default=None, help="若指定，會把結果另存 CSV/JSON 到這個資料夾")
     parser.add_argument("--html-dir", default="docs",
                          help="產生網頁的輸出資料夾（預設 docs，搭配 GitHub Pages 可直接看）")
     parser.add_argument("--no-html", action="store_true", help="不要產生網頁，只印在畫面上/存 CSV/JSON")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+
+    try:
+        stock_ids = parse_stock_ids(args.stock_ids)
+    except ValueError as exc:
+        parser.error(str(exc))
 
     print(f"FinMind token: {'已設定' if FINMIND_TOKEN else '未設定（匿名額度，單股查詢通常足夠）'}")
 
     results = []
-    for sid in args.stock_ids:
-        sid = sid.strip()
-        if not sid:
-            continue
+    quota_hit = False
+    for sid in stock_ids:
         try:
             res = check_one(sid, args.lookback_days, args.financing_ratio)
+        except FinMindQuotaError as exc:
+            print(f"[錯誤] {exc}，中止後續查詢。")
+            results.append({"stock_id": sid, "error": str(exc), "error_type": "quota"})
+            quota_hit = True
+            break
         except Exception as exc:  # noqa: BLE001
             print(f"[錯誤] 查詢 {sid} 時發生例外: {exc}")
-            res = {"stock_id": sid, "error": str(exc)}
+            res = {"stock_id": sid, "error": str(exc), "error_type": "exception"}
         results.append(res)
 
     if args.output_dir:
@@ -615,13 +742,15 @@ def main():
         with open(csv_path, "w", newline="", encoding="utf-8-sig") as f:
             writer = csv.writer(f)
             writer.writerow(["股票代號", "名稱", "產業別", "收盤價", "融資餘額(張)",
-                              "估計成本", "融資成數", "成數來源", "估算維持率(%)", "備註", "錯誤"])
+                              "估計成本", "融資成數", "成數來源", "估算維持率(%)", "備註", "錯誤",
+                              "最新資料日期", "錯誤類型"])
             for r in results:
                 writer.writerow([
                     r.get("stock_id", ""), r.get("stock_name", ""), r.get("industry", ""),
                     r.get("close_price", ""), r.get("margin_balance_lots", ""),
                     r.get("est_cost", ""), r.get("financing_ratio", ""), r.get("ratio_source", ""),
                     r.get("ratio_pct", ""), r.get("note", ""), r.get("error", ""),
+                    r.get("latest_data_date", ""), r.get("error_type", ""),
                 ])
         print(f"\n已將結果存到 {json_path} 與 {csv_path}")
 
@@ -633,6 +762,13 @@ def main():
     print("提醒：以上都是加權平均成本法回推的估算值，不是券商實際計算的整戶維持率，"
           "僅供觀察參考，不構成投資建議。")
 
+    failed = [r for r in results if r.get("error")]
+    if failed:
+        print(f"[結果] {len(results) - len(failed)} 檔成功、{len(failed)} 檔失敗"
+              f"（{', '.join(r.get('stock_id', '?') for r in failed)}），以非零狀態結束。")
+        return 1
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
